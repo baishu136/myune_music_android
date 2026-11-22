@@ -101,7 +101,7 @@ class NetworkLyricClient {
   ) => compute(decodeNetworkLyrics, (format, data, translation));
 
   Map<String, dynamic>? _song(
-    List<dynamic> songs,
+    Iterable<dynamic> songs,
     String title,
     String artist,
     Duration? duration,
@@ -187,6 +187,17 @@ class NetworkLyricClient {
     return best;
   }
 
+  Iterable<Map<String, dynamic>> _withIdentifiers(
+    Object? candidates,
+    List<String> keys,
+  ) {
+    if (candidates is! List) return const [];
+    return candidates.whereType<Map<String, dynamic>>().where(
+      (song) =>
+          keys.every((key) => song[key]?.toString().trim().isNotEmpty == true),
+    );
+  }
+
   Future<NetworkLyricContent> _netease(
     http.Client client,
     String title,
@@ -204,7 +215,7 @@ class NetworkLyricClient {
       referer: 'https://music.163.com',
     );
     final song = _song(
-      search['result']?['songs'] as List? ?? const [],
+      _withIdentifiers(search['result']?['songs'], const ['id']),
       title,
       artist,
       duration,
@@ -270,9 +281,10 @@ class NetworkLyricClient {
       },
     );
     var song = _song(
-      search['music.search.SearchCgiService']?['data']?['body']?['song']?['list']
-              as List? ??
-          const [],
+      _withIdentifiers(
+        search['music.search.SearchCgiService']?['data']?['body']?['song']?['list'],
+        const ['id', 'mid'],
+      ),
       title,
       artist,
       duration,
@@ -288,7 +300,10 @@ class NetworkLyricClient {
         referer: 'https://y.qq.com/',
       );
       song = _song(
-        suggestions['data']?['song']?['itemlist'] as List? ?? const [],
+        _withIdentifiers(suggestions['data']?['song']?['itemlist'], const [
+          'id',
+          'mid',
+        ]),
         title,
         artist,
         duration,
@@ -357,8 +372,12 @@ class NetworkLyricClient {
         if (duration != null) 'duration': duration.inMilliseconds.toString(),
       }),
     );
-    var candidates = response['candidates'];
-    if ((candidates is! List || candidates.isEmpty) && artist.isNotEmpty) {
+    var candidates = _withIdentifiers(response['candidates'], const [
+      'id',
+      'accesskey',
+    ]);
+    var chosen = _song(candidates, title, artist, duration, 'kugou');
+    if (chosen == null && artist.isNotEmpty) {
       response = await _json(
         client,
         Uri.https('lyrics.kugou.com', '/search', {
@@ -369,9 +388,13 @@ class NetworkLyricClient {
           if (duration != null) 'duration': duration.inMilliseconds.toString(),
         }),
       );
-      candidates = response['candidates'];
+      candidates = _withIdentifiers(response['candidates'], const [
+        'id',
+        'accesskey',
+      ]);
+      chosen = _song(candidates, title, artist, duration, 'kugou');
     }
-    if (candidates is! List || candidates.isEmpty) {
+    if (chosen == null) {
       final query = {
         'keyword': '$title $artist'.trim(),
         'page': '1',
@@ -381,20 +404,22 @@ class NetworkLyricClient {
         client,
         Uri.https('mobilecdnbj.kugou.com', '/api/v3/search/song', query),
       );
-      if (search['data']?['info'] is! List) {
-        search = await _json(
-          client,
-          Uri.https('mobilecdn.kugou.com', '/api/v3/search/song', query),
-        );
-      }
-      final song = _song(
-        search['data']?['info'] as List? ?? const [],
+      Map<String, dynamic>? matchedSong() => _song(
+        _withIdentifiers(search['data']?['info'], const ['hash']),
         title,
         artist,
         duration,
         'kugou',
       );
-      if (song == null || song['hash'] == null) {
+      var song = matchedSong();
+      if (song == null) {
+        search = await _json(
+          client,
+          Uri.https('mobilecdn.kugou.com', '/api/v3/search/song', query),
+        );
+        song = matchedSong();
+      }
+      if (song == null) {
         return const NetworkLyricContent();
       }
       response = await _json(
@@ -404,12 +429,12 @@ class NetworkLyricClient {
           'hash': song['hash'].toString(),
         }),
       );
-      candidates = response['candidates'];
+      candidates = _withIdentifiers(response['candidates'], const [
+        'id',
+        'accesskey',
+      ]);
+      chosen = _song(candidates, title, artist, duration, 'kugou');
     }
-    if (candidates is! List) {
-      return const NetworkLyricContent();
-    }
-    final chosen = _song(candidates, title, artist, duration, 'kugou');
     if (chosen == null) return const NetworkLyricContent();
     final eligible = [
       chosen,
@@ -421,11 +446,6 @@ class NetworkLyricClient {
     ];
     var ordinary = const NetworkLyricContent();
     for (final candidate in eligible.take(3)) {
-      if (candidate is! Map ||
-          candidate['id'] == null ||
-          candidate['accesskey'] == null) {
-        continue;
-      }
       final base = {
         'ver': '1',
         'id': candidate['id'].toString(),

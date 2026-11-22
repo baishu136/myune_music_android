@@ -419,7 +419,7 @@ void main() {
     },
   );
   test(
-    'Kugou title-only retry keeps artist matching and millisecond duration',
+    'Kugou title-only retry handles unrelated and unusable results',
     () async {
       var searches = 0;
       final client = MockClient((r) async {
@@ -428,7 +428,17 @@ void main() {
           expect(r.url.queryParameters['duration'], '269000');
           if (searches == 1) {
             expect(r.url.queryParameters['keyword'], '甲 歌手');
-            return _json({'candidates': []});
+            return _json({
+              'candidates': [
+                {
+                  'id': '1',
+                  'accesskey': 'fixture-key',
+                  'song': '甲',
+                  'singer': '其他歌手',
+                },
+                {'id': '3', 'song': '甲', 'singer': '歌手'},
+              ],
+            });
           }
           expect(r.url.queryParameters['keyword'], '甲');
           return _json({
@@ -484,7 +494,17 @@ void main() {
         final body = jsonDecode(r.body);
         if (body['music.search.SearchCgiService'] != null) {
           return _json({
-            'music.search.SearchCgiService': {'code': 2001},
+            'music.search.SearchCgiService': {
+              'data': {
+                'body': {
+                  'song': {
+                    'list': [
+                      {'id': '3', 'name': '甲', 'singer': '歌手'},
+                    ],
+                  },
+                },
+              },
+            },
           });
         }
         expect(body['req_0']['param']['songId'], 3);

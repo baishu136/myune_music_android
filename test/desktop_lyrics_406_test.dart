@@ -134,30 +134,20 @@ void main() {
     );
   });
 
-  test('ordinary LRC estimates original only, interludes stay plain', () {
+  test('ordinary LRC and interludes stay plain when karaoke is enabled', () {
     final line = LyricLine(
       timestamp: const Duration(seconds: 2),
       texts: ['你好 hello', '翻译'],
     );
-    final result = DesktopLyricPresentation.fromLine(
-      line,
-      karaoke: true,
-      nextTimestamp: const Duration(seconds: 6),
-    );
-    expect(result.words, isNotEmpty);
+    final result = DesktopLyricPresentation.fromLine(line, karaoke: true);
+    expect(result.text, '你好 hello\n翻译');
+    expect(result.words, isEmpty);
     expect(
       DesktopLyricPresentation.fromLine(
         line.withSyntheticKaraoke(false),
         karaoke: true,
-        nextTimestamp: const Duration(seconds: 6),
       ).words,
-      isNotEmpty,
-    );
-    expect(
-      result.words.every(
-        (w) => w['offset']! + w['length']! <= line.texts.first.length,
-      ),
-      isTrue,
+      isEmpty,
     );
     expect(
       DesktopLyricPresentation.fromLine(
@@ -195,8 +185,36 @@ void main() {
     );
     final result = DesktopLyricPresentation.fromLine(line, karaoke: true);
     expect(result.text, '有效文字');
-    expect(result.words, [
-      {'offset': 0, 'length': 4, 'start': 0, 'end': 2000},
+    expect(result.words, isEmpty);
+  });
+
+  test('enhanced LRC pause tokens preserve the visible offsets and times', () {
+    final line = LyricLine(
+      timestamp: Duration.zero,
+      texts: ['Hello world'],
+      tokens: [
+        [
+          LyricToken(
+            text: ' Hello ',
+            start: Duration.zero,
+            end: const Duration(seconds: 1),
+          ),
+          LyricToken(
+            text: '\u200B',
+            start: const Duration(seconds: 1),
+            end: const Duration(seconds: 2),
+          ),
+          LyricToken(
+            text: 'world',
+            start: const Duration(seconds: 2),
+            end: const Duration(seconds: 3),
+          ),
+        ],
+      ],
+    );
+    expect(DesktopLyricPresentation.fromLine(line, karaoke: true).words, [
+      {'offset': 0, 'length': 6, 'start': 0, 'end': 1000},
+      {'offset': 6, 'length': 5, 'start': 2000, 'end': 3000},
     ]);
   });
 

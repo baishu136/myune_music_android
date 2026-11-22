@@ -132,6 +132,7 @@ class SettingsProvider with ChangeNotifier {
   static const _sleepTimerFinishCurrentTrackKey =
       'sleepTimerFinishCurrentTrack';
   static const _highlightActiveLyricKey = 'highlightActiveLyric';
+  static const _activeLyricHighlightColorKey = 'activeLyricHighlightColor';
   static const _lyricFontWeightKey = 'lyricFontWeight';
   static const _playbackLyricGlowEnabledKey = 'playbackLyricGlowEnabled';
   static const _playbackLyricGlowRadiusKey = 'playbackLyricGlowRadius';
@@ -223,6 +224,7 @@ class SettingsProvider with ChangeNotifier {
   KaraokeLyricsMode _karaokeLyricsMode = KaraokeLyricsMode.timedOnly;
   bool _sleepTimerFinishCurrentTrack = false;
   bool _highlightActiveLyric = true;
+  int _activeLyricHighlightColor = 0xFFFFFFFF;
   int _lyricFontWeightIndex = 7; // W800，FontWeight.values 使用零基索引
   bool _playbackLyricGlowEnabled = false;
   double _playbackLyricGlowRadius = 8.0;
@@ -333,6 +335,7 @@ class SettingsProvider with ChangeNotifier {
   bool get minimizeToTray => _minimizeToTray; // 获取最小化到托盘设置
   bool get enableLyricBlur => _enableLyricBlur; // 获取歌词模糊效果设置
   bool get highlightActiveLyric => _highlightActiveLyric;
+  int get activeLyricHighlightColor => _activeLyricHighlightColor;
   double get lyricBlurStrength => 4.0;
   int get lyricFontWeightIndex => _lyricFontWeightIndex;
   FontWeight get lyricFontWeight => FontWeight.values[_lyricFontWeightIndex];
@@ -526,6 +529,9 @@ class SettingsProvider with ChangeNotifier {
         _readPreference<bool>(prefs, _sleepTimerFinishCurrentTrackKey) ?? false;
     _highlightActiveLyric =
         _readPreference<bool>(prefs, _highlightActiveLyricKey) ?? true;
+    _activeLyricHighlightColor =
+        _readPreference<int>(prefs, _activeLyricHighlightColorKey) ??
+        0xFFFFFFFF;
     _lyricFontWeightIndex =
         (_readPreference<int>(prefs, _lyricFontWeightKey) ?? 7)
             .clamp(0, 8)
@@ -1061,6 +1067,15 @@ class SettingsProvider with ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_highlightActiveLyricKey, value);
+  }
+
+  Future<void> setActiveLyricHighlightColor(int value) async {
+    final opaque = 0xFF000000 | (value & 0xFFFFFF);
+    if (_activeLyricHighlightColor == opaque) return;
+    _activeLyricHighlightColor = opaque;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_activeLyricHighlightColorKey, opaque);
   }
 
   void setLyricFontWeightIndex(int value) async {

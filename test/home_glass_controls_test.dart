@@ -48,8 +48,8 @@ void main() {
         expect(
           home.scaffoldBackgroundColor,
           brightness == Brightness.light
-              ? Colors.white
-              : const Color(0xFF121212),
+              ? homeLightBackground
+              : homeDarkBackground,
         );
       }
     },

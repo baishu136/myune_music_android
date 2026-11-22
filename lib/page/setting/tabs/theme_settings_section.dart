@@ -36,7 +36,6 @@ class ThemeSettingsSection extends StatelessWidget {
                   return SideSelectionMenu<ThemeMode>(
                     inlineLabel: false,
                     title: '主题模式',
-                    minimumSize: const Size(104, 48),
                     segments: const [
                       ButtonSegment(value: ThemeMode.light, label: Text('浅色')),
                       ButtonSegment(value: ThemeMode.dark, label: Text('深色')),

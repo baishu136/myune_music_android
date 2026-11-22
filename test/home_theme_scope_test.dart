@@ -9,12 +9,81 @@ import 'package:myune_music/page/setting/settings_provider.dart';
 import 'package:myune_music/page/setting/tabs/theme_settings_section.dart';
 import 'package:myune_music/theme/theme_provider.dart';
 import 'package:myune_music/widgets/home_glass_surface.dart';
+import 'package:myune_music/widgets/navigation_motion_icon.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('navigation is 40 percent transparent over custom artwork', (
+    tester,
+  ) async {
+    for (final brightness in Brightness.values) {
+      for (final seed in [Colors.pink, Colors.blue]) {
+        final source = ThemeData(
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: seed,
+            brightness: brightness,
+          ),
+        );
+        final capture = GlobalKey();
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: source,
+            home: HomeThemeScope(
+              disabled: false,
+              builder: (_) => RepaintBoundary(
+                key: capture,
+                child: const ColoredBox(
+                  color: Colors.cyan,
+                  child: Center(
+                    child: HomeNavigationSurface(
+                      child: SizedBox(width: 100, height: 60),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final surface = find.byType(HomeNavigationSurface);
+        final theme = Theme.of(tester.element(surface));
+        expect(
+          theme.colorScheme.secondaryContainer,
+          source.colorScheme.secondaryContainer,
+        );
+        expect(
+          theme.colorScheme.onSecondaryContainer,
+          source.colorScheme.onSecondaryContainer,
+        );
+        final fill = brightness == Brightness.light
+            ? Colors.white
+            : Colors.black;
+        await tester.runAsync(() async {
+          final boundary =
+              capture.currentContext!.findRenderObject()
+                  as RenderRepaintBoundary;
+          final image = await boundary.toImage();
+          final pixels = (await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          ))!;
+          final offset =
+              ((image.height ~/ 2) * image.width + image.width ~/ 2) * 4;
+          final expected = Color.alphaBlend(
+            fill.withValues(alpha: .60),
+            Colors.cyan,
+          );
+          for (var channel = 0; channel < 3; channel++) {
+            final value = [expected.r, expected.g, expected.b][channel] * 255;
+            expect(pixels.getUint8(offset + channel), closeTo(value, 1));
+          }
+          image.dispose();
+        });
+      }
+    }
+  });
   testWidgets(
-    'light home paints pure white while keeping its coloured accent',
+    'home backgrounds are white or black and navigation inherits theme accents',
     (tester) async {
       for (final brightness in Brightness.values) {
         for (final disabled in [false, true]) {
@@ -25,6 +94,9 @@ void main() {
             ),
           );
           final capture = GlobalKey();
+          final background = brightness == Brightness.light
+              ? homeLightBackground
+              : homeDarkBackground;
           late ThemeData home;
           await tester.pumpWidget(
             MaterialApp(
@@ -38,8 +110,11 @@ void main() {
                     child: Scaffold(
                       appBar: AppBar(title: const Text('音乐库')),
                       body: const SizedBox.expand(),
-                      bottomNavigationBar: const HomeNavigationSurface(
-                        child: SizedBox(height: 64),
+                      bottomNavigationBar: HomeNavigationSurface(
+                        child: MyuneNavigationBar(
+                          selectedIndex: 0,
+                          onDestinationSelected: (_) {},
+                        ),
                       ),
                     ),
                   );
@@ -48,42 +123,45 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          if (brightness == Brightness.light) {
-            expect(home.scaffoldBackgroundColor, Colors.white);
-            expect(home.colorScheme.surface, Colors.white);
-            expect(home.colorScheme.surfaceContainerHigh, Colors.white);
-            expect(home.colorScheme.surfaceContainer, Colors.white);
-            await tester.runAsync(() async {
-              final image =
-                  await (capture.currentContext!.findRenderObject()
-                          as RenderRepaintBoundary)
-                      .toImage();
-              final pixels = (await image.toByteData(
-                format: ui.ImageByteFormat.rawRgba,
-              ))!;
-              for (final y in [5, image.height ~/ 2, image.height - 5]) {
-                expect(pixels.getUint32((y * image.width + 5) * 4), 0xFFFFFFFF);
-              }
-              final output = Platform.environment['HOME_WHITE_PREVIEW_DIR'];
-              if (output != null) {
-                final png = await image.toByteData(
-                  format: ui.ImageByteFormat.png,
-                );
-                await File(
-                  '$output/white-neutral-$disabled.png',
-                ).writeAsBytes(png!.buffer.asUint8List());
-              }
-              image.dispose();
-            });
-            if (!disabled) {
-              expect(home.colorScheme.primary, source.colorScheme.primary);
+          expect(home.scaffoldBackgroundColor, background);
+          expect(home.colorScheme.surface, background);
+          expect(home.appBarTheme.backgroundColor, background);
+          expect(home.appBarTheme.scrolledUnderElevation, 0);
+          final navigation = NavigationBarTheme.of(
+            tester.element(find.byType(MyuneNavigationBar)),
+          );
+          expect(navigation.iconTheme, home.navigationBarTheme.iconTheme);
+          expect(
+            navigation.indicatorColor,
+            home.navigationBarTheme.indicatorColor,
+          );
+          await tester.runAsync(() async {
+            final image =
+                await (capture.currentContext!.findRenderObject()
+                        as RenderRepaintBoundary)
+                    .toImage();
+            final pixels = (await image.toByteData(
+              format: ui.ImageByteFormat.rawRgba,
+            ))!;
+            for (final y in [5, image.height ~/ 2, image.height - 5]) {
+              expect(
+                pixels.getUint32((y * image.width + 5) * 4),
+                (background.toARGB32() << 8) & 0xFFFFFFFF | 0xFF,
+              );
             }
-          } else if (!disabled) {
-            expect(
-              home.scaffoldBackgroundColor,
-              source.scaffoldBackgroundColor,
-            );
-            expect(home.colorScheme, source.colorScheme);
+            final output = Platform.environment['HOME_WHITE_PREVIEW_DIR'];
+            if (output != null) {
+              final png = await image.toByteData(
+                format: ui.ImageByteFormat.png,
+              );
+              await File(
+                '$output/home-${brightness.name}-neutral-$disabled.png',
+              ).writeAsBytes(png!.buffer.asUint8List());
+            }
+            image.dispose();
+          });
+          if (!disabled) {
+            expect(home.colorScheme.primary, source.colorScheme.primary);
           }
         }
       }
@@ -190,8 +268,8 @@ void main() {
         expect(
           home.scaffoldBackgroundColor,
           brightness == Brightness.light
-              ? Colors.white
-              : const Color(0xFF121212),
+              ? homeLightBackground
+              : homeDarkBackground,
         );
         for (final color in [
           home.navigationBarTheme.backgroundColor!,
@@ -235,7 +313,7 @@ void main() {
     expect(tester.state(find.byType(_HomeProbe)), same(before));
     expect(
       Theme.of(tester.element(find.byType(_HomeProbe))).scaffoldBackgroundColor,
-      Colors.white,
+      homeLightBackground,
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();

@@ -49,6 +49,7 @@ import '../widgets/home_header_page_transition.dart';
 import '../widgets/playback_control_sheet_surface.dart';
 import '../widgets/playback_bottom_sheet.dart';
 import '../widgets/mobile_lyrics_list.dart';
+import '../widgets/lyric_highlight_color_setting.dart';
 import '../widgets/now_playing_cover_hero.dart';
 import '../widgets/now_playing_route.dart';
 import '../widgets/now_playing_immersive_layout.dart';
@@ -119,6 +120,7 @@ Object _nowPlayingSettingsSignature(SettingsProvider s) => (
   s.karaokeLyricsMode,
   s.enableLyricBlur,
   s.highlightActiveLyric,
+  s.activeLyricHighlightColor,
   s.playbackLyricGlowEnabled,
   s.playbackLyricGlowRadius,
   s.showAudioAnalysis,
@@ -618,7 +620,8 @@ class _MobileShellState extends State<MobileShell>
       backgroundColor: useHomeTheme ? Colors.transparent : null,
       appBar: AppBar(
         backgroundColor: useHomeTheme ? Colors.transparent : null,
-        scrolledUnderElevation: useHomeTheme ? 0 : null,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         title: ClipRect(
           child: AnimatedSwitcher(
             duration: homeTabTransitionDuration,
@@ -3382,15 +3385,8 @@ class _SongList extends StatelessWidget {
           // their state through the row action. Start the content immediately
           // so a redundant marker does not leave a large empty header above it.
           buildItems(pinnedIndices, startOrder: 0),
-          if (regularIndices.isNotEmpty) ...[
-            const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Divider(height: 1),
-              ),
-            ),
+          if (regularIndices.isNotEmpty)
             buildItems(regularIndices, startOrder: pinnedIndices.length),
-          ],
           const SliverToBoxAdapter(child: SizedBox(height: 18)),
         ],
       );
@@ -5754,6 +5750,7 @@ class _NowPlayingPageState extends State<_NowPlayingPage>
       karaokeLyricsMode: settings.karaokeLyricsMode,
       lineBlurEnabled: settings.enableLyricBlur,
       highlightActiveLine: settings.highlightActiveLyric,
+      highlightColor: Color(settings.activeLyricHighlightColor),
       isPlaying:
           (_lyricsRealtimeVisualsEnabled ||
               _landscapeCoverMode == LandscapeCoverMode.duet) &&
@@ -8222,6 +8219,8 @@ class _LyricSettingsSheetState extends State<_LyricSettingsSheet> {
           value: settings.highlightActiveLyric,
           onChanged: settings.setHighlightActiveLyric,
         ),
+        if (settings.highlightActiveLyric)
+          LyricHighlightColorSetting(settings: settings),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Row(

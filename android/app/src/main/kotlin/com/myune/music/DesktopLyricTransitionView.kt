@@ -22,7 +22,8 @@ internal class DesktopLyricTransitionView(context: Context) : FrameLayout(contex
     private var currentStart: Double? = null
     private var nextStart: Double? = null
     private var enabled = true
-    private var afterExit = false
+    private var currentAfterExit = false
+    private var nextAfterExit = false
     private var hasNext = false
     private val frame = Runnable { updateMotion() }
 
@@ -72,7 +73,8 @@ internal class DesktopLyricTransitionView(context: Context) : FrameLayout(contex
         currentKey = key
         enabled = values["transition"] == true &&
             (Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled())
-        afterExit = values["karaoke"] == true
+        currentAfterExit = values["karaoke"] == true
+        nextAfterExit = values["nextKaraoke"] == true
         if (!enabled) enteredKey = null
         currentStart = (values["lineStartMs"] as? Number)?.toDouble()
         nextStart = (values["nextTimestampMs"] as? Number)?.toDouble()
@@ -85,6 +87,7 @@ internal class DesktopLyricTransitionView(context: Context) : FrameLayout(contex
             layers[1 - current].updatePlayback(values + mapOf(
                 "lyric" to values["nextLyric"], "words" to values["nextWords"],
                 "lyricKey" to nextKey,
+                "karaoke" to nextAfterExit,
             ))
         }
         layers[current].bringToFront()
@@ -108,21 +111,21 @@ internal class DesktopLyricTransitionView(context: Context) : FrameLayout(contex
         }
         val position = clock.position(SystemClock.uptimeMillis())
         val entering = if (enteredKey == currentKey && currentStart != null)
-            DesktopLyricMotion.enter(position, currentStart!!, afterExit) else 1.0
+            DesktopLyricMotion.enter(position, currentStart!!, currentAfterExit) else 1.0
         val exiting = nextStart?.let { DesktopLyricMotion.exit(position, it) } ?: 0.0
         transform(primary,
             (.82f + .18f * DesktopLyricMotion.spring(entering)) *
                 (1f - .18f * DesktopLyricMotion.spring(exiting)),
             DesktopLyricMotion.opacity(entering) * (1f - DesktopLyricMotion.opacity(exiting)))
-        val upcomingProgress = nextStart?.let { DesktopLyricMotion.enter(position, it, afterExit) } ?: 0.0
+        val upcomingProgress = nextStart?.let { DesktopLyricMotion.enter(position, it, nextAfterExit) } ?: 0.0
         transform(upcoming, .82f + .18f * DesktopLyricMotion.spring(upcomingProgress),
             if (hasNext) DesktopLyricMotion.opacity(upcomingProgress) else 0f)
         if (!clock.playing || !isAttachedToWindow || !isShown || windowVisibility != View.VISIBLE) return
         val inMotion = enteredKey == currentKey && currentStart != null &&
-            entering < 1 && position >= DesktopLyricMotion.enterStart(currentStart!!, afterExit) ||
+            entering < 1 && position >= DesktopLyricMotion.enterStart(currentStart!!, currentAfterExit) ||
             hasNext && nextStart != null &&
             position >= nextStart!! - DesktopLyricMotion.EXIT_LEAD &&
-            position < DesktopLyricMotion.enterStart(nextStart!!, afterExit) + DesktopLyricMotion.ENTER_DURATION
+            position < DesktopLyricMotion.enterStart(nextStart!!, nextAfterExit) + DesktopLyricMotion.ENTER_DURATION
         if (inMotion) postOnAnimation(frame) else {
             val wake = nextStart?.minus(DesktopLyricMotion.EXIT_LEAD)
             if (wake != null && wake > position) {

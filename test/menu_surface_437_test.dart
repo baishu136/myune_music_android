@@ -218,7 +218,7 @@ void main() {
     }
   }
 
-  testWidgets('theme mode has a larger target and still applies its choice', (
+  testWidgets('theme mode has a compact outline and still applies its choice', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -250,9 +250,11 @@ void main() {
       matching: find.byType(OutlinedButton),
     );
     final rect = tester.getRect(entry);
-    expect(rect.width, greaterThanOrEqualTo(104));
+    expect(rect.width, lessThan(104));
     expect(rect.height, greaterThanOrEqualTo(48));
     expect(rect.right, closeTo(tester.view.physicalSize.width - 16, 1));
+    final outline = find.descendant(of: entry, matching: find.byType(Material));
+    expect(tester.getSize(outline).height, 36);
     await tester.tap(entry);
     await tester.pumpAndSettle();
     await tester.tap(

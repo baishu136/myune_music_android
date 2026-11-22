@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/painting.dart';
 
 import '../page/playlist/playlist_models.dart';
-import '../widgets/synthetic_karaoke_timing.dart';
 
 /// Maximise the smaller contrast against the fill and the actual outline.
 /// An explicit user colour is stored separately and never replaced by this.
@@ -36,7 +35,6 @@ class DesktopLyricPresentation {
   static DesktopLyricPresentation fromLine(
     LyricLine? line, {
     required bool karaoke,
-    Duration? nextTimestamp,
   }) {
     if (line == null) {
       return const DesktopLyricPresentation('暂无歌词', []);
@@ -46,32 +44,34 @@ class DesktopLyricPresentation {
         if (line.texts[i].trim().isNotEmpty) i,
     ].take(2).toList();
     final text = rows.map((i) => line.texts[i]).join('\n');
-    if (!karaoke || line.isInterlude || rows.isEmpty) {
+    if (!karaoke || !line.hasTimedWords || rows.firstOrNull != 0) {
       return DesktopLyricPresentation(text.isEmpty ? '♪' : text, const []);
     }
-    // Real timings win. Ordinary LRC can only provide an estimated sweep;
-    // translation rows without supplied timings keep their normal colour.
-    final timed = line.hasTimedWords
-        ? line
-        : synthesizeKaraokeTiming(line, nextTimestamp: nextTimestamp);
+    final tokens = line.tokens!;
     final words = <Map<String, int>>[];
     var rowOffset = 0;
     for (final row in rows) {
-      final tokens = timed.tokens;
-      if (tokens != null && row < tokens.length) {
+      if (row < tokens.length) {
         final source = line.texts[row];
-        final rowTokens = tokens[row];
-        // Mismatched provider text must not colour unrelated characters.
-        if (rowTokens.map((t) => t.text).join() == source &&
+        var rowTokens = tokens[row];
+        var timedText = rowTokens.map((t) => t.text).join();
+        if (timedText != source) {
+          // Enhanced LRC may carry invisible pause tokens outside display text.
+          rowTokens = rowTokens.where((t) => t.text != '\u200B').toList();
+          timedText = rowTokens.map((t) => t.text).join();
+        }
+        if ((timedText == source || timedText.trim() == source) &&
             rowTokens.every(
               (t) => t.start >= Duration.zero && t.end >= t.start,
             )) {
-          var offset = rowOffset;
+          var offset = -timedText.indexOf(source);
           for (final token in rowTokens) {
-            if (token.text.isNotEmpty) {
+            final start = math.max(0, offset);
+            final end = math.min(source.length, offset + token.text.length);
+            if (start < end) {
               words.add({
-                'offset': offset,
-                'length': token.text.length,
+                'offset': rowOffset + start,
+                'length': end - start,
                 'start': token.start.inMilliseconds,
                 'end': token.end.inMilliseconds,
               });
@@ -79,6 +79,10 @@ class DesktopLyricPresentation {
             offset += token.text.length;
           }
         }
+      }
+      // A mismatched original cannot enable animation for its translation.
+      if (row == 0 && !words.any((word) => word['end']! > word['start']!)) {
+        return DesktopLyricPresentation(text, const []);
       }
       rowOffset += line.texts[row].length + 1;
     }

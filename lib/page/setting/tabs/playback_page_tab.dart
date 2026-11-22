@@ -6,17 +6,11 @@ import 'package:provider/provider.dart';
 
 import '../../../services/desktop_lyrics_controller.dart';
 import '../../../theme/theme_provider.dart';
+import '../../../theme/lyric_colors.dart';
+export '../../../theme/lyric_colors.dart';
 import '../settings_provider.dart';
 import '../theme_selection_screen.dart';
 import 'info_icon.dart';
-
-const desktopLyricPresetColors = <int>[
-  0xFFE9143D,
-  0xFF00A9D6,
-  0xFF00C99A,
-  0xFFE5A913,
-  0xFF9D42D7,
-];
 
 const desktopLyricsPreviewText = '桌面歌词\nZhuo Mian Ge Ci';
 

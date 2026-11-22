@@ -27,8 +27,8 @@ final _neutralHomeSchemes = {
           dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
         ).copyWith(
           surface: brightness == Brightness.light
-              ? Colors.white
-              : const Color(0xFF121212),
+              ? homeLightBackground
+              : homeDarkBackground,
           surfaceContainerLowest: brightness == Brightness.light
               ? Colors.white
               : const Color(0xFF0E0E0E),
@@ -124,35 +124,44 @@ ThemeData neutralHomeTheme(ThemeData source) {
   );
 }
 
-ThemeData whiteHomeBackgroundTheme(ThemeData source) {
-  if (source.brightness != Brightness.light) return source;
-  final scheme = source.colorScheme.copyWith(
-    surface: Colors.white,
-    surfaceDim: Colors.white,
-    surfaceBright: Colors.white,
-    surfaceContainerLowest: Colors.white,
-    surfaceContainerLow: Colors.white,
-    surfaceContainer: Colors.white,
-    surfaceContainerHigh: Colors.white,
-    surfaceContainerHighest: Colors.white,
+ThemeData _homeBackgroundTheme(ThemeData source) {
+  final light = source.brightness == Brightness.light;
+  final background = light ? homeLightBackground : homeDarkBackground;
+  final baseScheme = source.colorScheme.copyWith(
+    surface: background,
     surfaceTint: Colors.transparent,
   );
+  final scheme = light
+      ? baseScheme.copyWith(
+          surfaceDim: Colors.white,
+          surfaceBright: Colors.white,
+          surfaceContainerLowest: Colors.white,
+          surfaceContainerLow: Colors.white,
+          surfaceContainer: Colors.white,
+          surfaceContainerHigh: Colors.white,
+          surfaceContainerHighest: Colors.white,
+        )
+      : baseScheme;
   return source.copyWith(
     colorScheme: scheme,
-    scaffoldBackgroundColor: Colors.white,
-    canvasColor: Colors.white,
-    cardColor: Colors.white,
+    scaffoldBackgroundColor: background,
+    canvasColor: background,
+    cardColor: light ? Colors.white : source.cardColor,
     appBarTheme: source.appBarTheme.copyWith(
-      backgroundColor: Colors.white,
+      backgroundColor: background,
+      foregroundColor: light
+          ? const Color(0xFF202020)
+          : const Color(0xFFF2F2F2),
+      elevation: 0,
       surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
     ),
     navigationBarTheme: source.navigationBarTheme.copyWith(
-      backgroundColor: Colors.white,
+      backgroundColor: background,
       surfaceTintColor: Colors.transparent,
     ),
     navigationRailTheme: source.navigationRailTheme.copyWith(
-      backgroundColor: Colors.white,
+      backgroundColor: background,
     ),
   );
 }
@@ -180,7 +189,7 @@ class _HomeThemeScopeState extends State<HomeThemeScope> {
     final source = Theme.of(context);
     if (!identical(source, _source)) {
       _source = source;
-      _home = whiteHomeBackgroundTheme(source);
+      _home = _homeBackgroundTheme(source);
       _neutral = null;
     }
     if (widget.disabled) _neutral ??= neutralHomeTheme(_home!);

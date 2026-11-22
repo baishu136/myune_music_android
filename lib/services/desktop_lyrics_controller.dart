@@ -46,6 +46,7 @@ class DesktopLyricsController extends ChangeNotifier {
   int _lastPositionSyncMs = -1000;
   double? _observedRate;
   int _seekGeneration = 0;
+  int _lyricsGeneration = 0;
   List<LyricLine>? _sentLyrics;
   String? _sentSongPath;
   int _sentLyricIndex = -2;
@@ -372,7 +373,7 @@ class DesktopLyricsController extends ChangeNotifier {
         _lastLyricIndex = index;
         if (_pendingSongSwitchPath != null) return;
         unawaited(_sync());
-      } else if ((karaoke || transition) &&
+      } else if ((_sentTimedWords || transition) &&
           _pendingSongSwitchPath == null &&
           _positionSyncClock.elapsedMilliseconds - _lastPositionSyncMs >= 800) {
         // Native drawing advances between these sparse clock corrections.
@@ -421,7 +422,7 @@ class DesktopLyricsController extends ChangeNotifier {
     _observedRate = rate;
     _position = playlist.lyricPositionFor(playlist.mediaPlayer.state.position);
     _lastLyricIndex = _currentLyricIndex(lyrics, _position);
-    if (songChanged) {
+    if (songChanged && songPath != null && lyrics.isEmpty) {
       _pendingSongSwitchPath = songPath;
       _songSwitchSyncTimer?.cancel();
       _songSwitchSyncTimer = Timer(const Duration(milliseconds: 280), () {
@@ -431,8 +432,8 @@ class DesktopLyricsController extends ChangeNotifier {
       });
       return;
     }
-    if (_pendingSongSwitchPath == songPath) {
-      if (lyrics.isEmpty) return;
+    if (_pendingSongSwitchPath != null) {
+      if (_pendingSongSwitchPath == songPath && lyrics.isEmpty) return;
       _songSwitchSyncTimer?.cancel();
       _songSwitchSyncTimer = null;
       _pendingSongSwitchPath = null;
@@ -465,6 +466,12 @@ class DesktopLyricsController extends ChangeNotifier {
     if (playlist == null || settings == null || theme == null) return;
     final song = playlist.currentSong;
     final lyrics = playlist.currentLyrics;
+    if (_overlayShown &&
+        _pendingSongSwitchPath != null &&
+        _pendingSongSwitchPath == song?.filePath &&
+        lyrics.isEmpty) {
+      return;
+    }
     final lyricIndex = _currentLyricIndex(lyrics, _position);
     _lastLyricIndex = lyricIndex;
     final playing = playlist.actualPlaybackListenable.value;
@@ -481,8 +488,8 @@ class DesktopLyricsController extends ChangeNotifier {
         _lastPositionSyncMs = _positionSyncClock.elapsedMilliseconds;
         await _channel.invokeMethod<void>('update', {
           'clockOnly': true,
-          'lyricKey': '${song?.filePath}:$lyricIndex:$_seekGeneration',
-          'timelineKey': '${song?.filePath}:$_seekGeneration',
+          'timelineKey':
+              '${song?.filePath}:$_seekGeneration:$_lyricsGeneration',
           'positionMs': _position.inMilliseconds,
           'isPlaying': playing,
           'playbackRate': rate,
@@ -493,19 +500,10 @@ class DesktopLyricsController extends ChangeNotifier {
     final presentation = DesktopLyricPresentation.fromLine(
       lyricIndex >= 0 ? lyrics[lyricIndex] : null,
       karaoke: karaoke,
-      nextTimestamp: lyricIndex + 1 < lyrics.length
-          ? lyrics[lyricIndex + 1].timestamp
-          : null,
     );
     final nextIndex = lyricIndex + 1;
     final nextPresentation = nextIndex < lyrics.length
-        ? DesktopLyricPresentation.fromLine(
-            lyrics[nextIndex],
-            karaoke: karaoke,
-            nextTimestamp: nextIndex + 1 < lyrics.length
-                ? lyrics[nextIndex + 1].timestamp
-                : null,
-          )
+        ? DesktopLyricPresentation.fromLine(lyrics[nextIndex], karaoke: karaoke)
         : null;
     final fontPath = await _resolveFontPath(theme.currentFontFamily);
     if (!enabled ||
@@ -514,18 +512,20 @@ class DesktopLyricsController extends ChangeNotifier {
         _currentLyricIndex(lyrics, _position) != lyricIndex) {
       return;
     }
+    if (!identical(_sentLyrics, lyrics)) _lyricsGeneration++;
+    final timelineKey = '${song?.filePath}:$_seekGeneration:$_lyricsGeneration';
     final payload = <String, Object?>{
       'title': song?.title ?? 'Myune music for Android',
       'artist': song?.artist ?? '',
       'lyric': presentation.text,
-      'lyricKey': '${song?.filePath}:$lyricIndex:$_seekGeneration',
-      'timelineKey': '${song?.filePath}:$_seekGeneration',
+      'lyricKey': '$timelineKey:$lyricIndex',
+      'timelineKey': timelineKey,
       'lineStartMs': lyricIndex >= 0
           ? lyrics[lyricIndex].timestamp.inMilliseconds
           : null,
       'nextLyricKey': nextPresentation == null
           ? null
-          : '${song?.filePath}:$nextIndex:$_seekGeneration',
+          : '$timelineKey:$nextIndex',
       'nextLyric': nextPresentation?.text,
       'nextWords': nextPresentation?.words,
       'nextTimestampMs': nextPresentation == null
@@ -536,7 +536,8 @@ class DesktopLyricsController extends ChangeNotifier {
       'maxLines': maxLines,
       'minFontSize': minFontSize,
       'transition': transition,
-      'karaoke': karaoke,
+      'karaoke': presentation.words.isNotEmpty,
+      'nextKaraoke': nextPresentation?.words.isNotEmpty ?? false,
       'highlightColor': highlightColor,
       'alignment': alignment.name,
       'playbackRate': playlist.actualPlaybackRateListenable.value,
