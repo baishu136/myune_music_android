@@ -2,9 +2,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-const homeLightBackground = Colors.white;
-const homeDarkBackground = Colors.black;
-
 /// Marks the neutral home palette only. Coloured and neutral themes use the
 /// same translucent surface parameters.
 @immutable
@@ -32,15 +29,8 @@ class HomeNavigationSurface extends StatelessWidget {
   const HomeNavigationSurface({super.key, required this.child});
   final Widget child;
   @override
-  Widget build(BuildContext context) {
-    return HomeGlassSurface(
-      opacity: .60,
-      fillColor: Theme.of(context).brightness == Brightness.dark
-          ? homeDarkBackground
-          : homeLightBackground,
-      child: SafeArea(top: false, child: child),
-    );
-  }
+  Widget build(BuildContext context) =>
+      HomeGlassSurface(child: SafeArea(top: false, child: child));
 }
 
 /// The player already owns its translucent fill. Paint only the bottom safe
@@ -108,14 +98,12 @@ class HomeGlassSurface extends StatelessWidget {
     this.cornerRadius = 0,
     this.enabled = true,
     this.fillColor,
-    this.opacity = HomeGlassProfile.backgroundOpacity,
   });
   final Widget child;
   final HomeGlassRole role;
   final double cornerRadius;
   final bool enabled;
   final Color? fillColor;
-  final double opacity;
 
   @override
   Widget build(BuildContext context) {
@@ -142,7 +130,9 @@ class HomeGlassSurface extends StatelessWidget {
         filter: HomeGlassProfile.filter(role),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: enabled ? fill.withValues(alpha: opacity) : null,
+            color: enabled
+                ? fill.withValues(alpha: HomeGlassProfile.backgroundOpacity)
+                : null,
           ),
           child: child,
         ),

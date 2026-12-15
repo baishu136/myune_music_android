@@ -273,7 +273,7 @@ void main() {
         tester
             .getTopLeft(find.byKey(const ValueKey('landscape-category-queue')))
             .dx,
-        8,
+        14,
       );
       await tester.enterText(find.byType(TextField), 'remember');
       final original = tester.element(find.byType(TextField));

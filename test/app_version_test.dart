@@ -4,12 +4,12 @@ import 'package:myune_music/app_version.dart';
 void main() {
   test('1.0.0 Android display version uses the current release build', () {
     expect(
-      AppVersion.format(version: '1.0.0', buildNumber: '473', android: true),
-      '1.0.0-android.473',
+      AppVersion.format(version: '1.0.0', buildNumber: '482', android: true),
+      '1.0.0-android.482',
     );
     expect(
-      AppVersion.format(version: '1.0.0', buildNumber: '2473', android: true),
-      '1.0.0-android.473',
+      AppVersion.format(version: '1.0.0', buildNumber: '2482', android: true),
+      '1.0.0-android.482',
     );
   });
 

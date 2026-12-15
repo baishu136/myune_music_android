@@ -781,7 +781,6 @@ class MobileLyricsList extends StatefulWidget {
     this.karaokeLyricsMode = KaraokeLyricsMode.timedOnly,
     this.lineBlurEnabled = false,
     this.highlightActiveLine = false,
-    this.highlightColor = Colors.white,
     this.isPlaying = true,
     this.entryPreparing = false,
     this.playbackRate = 1,
@@ -816,7 +815,6 @@ class MobileLyricsList extends StatefulWidget {
   final KaraokeLyricsMode karaokeLyricsMode;
   final bool lineBlurEnabled;
   final bool highlightActiveLine;
-  final Color highlightColor;
   final bool isPlaying;
 
   /// Hidden cover-to-lyrics preparation, not a seek or normal focus change.
@@ -2211,7 +2209,7 @@ class _MobileLyricsListState extends State<MobileLyricsList>
         Theme.of(context).brightness == Brightness.dark;
     final inactive = bright ? Colors.white : const Color(0xFF757575);
     final activeColor = widget.highlightActiveLine
-        ? widget.highlightColor
+        ? Colors.white
         : widget.activeColor ?? Theme.of(context).colorScheme.primary;
     _plainPrewarm.update(
       lines: widget.lines,
@@ -2359,7 +2357,6 @@ class _MobileLyricsListState extends State<MobileLyricsList>
                                   widget.scrollEffect ==
                                   LyricScrollEffect.dynamic,
                               highlightActiveLine: widget.highlightActiveLine,
-                              highlightColor: widget.highlightColor,
                               karaokeLyricsEnabled:
                                   _karaokePresentationEnabled &&
                                   (line.isInterlude ||
@@ -2855,7 +2852,6 @@ class _LyricLineItem extends StatelessWidget {
     required this.lineBlurEnabled,
     required this.lineSpreadEnabled,
     required this.highlightActiveLine,
-    required this.highlightColor,
     required this.karaokeLyricsEnabled,
     required this.smoothKaraokeMotion,
     required this.karaokeLyricsMode,
@@ -2902,7 +2898,6 @@ class _LyricLineItem extends StatelessWidget {
   final bool lineBlurEnabled;
   final bool lineSpreadEnabled;
   final bool highlightActiveLine;
-  final Color highlightColor;
   final bool karaokeLyricsEnabled;
   final bool smoothKaraokeMotion;
   final KaraokeLyricsMode karaokeLyricsMode;
@@ -3009,10 +3004,10 @@ class _LyricLineItem extends StatelessWidget {
         ? inactiveBase.withValues(alpha: inactiveBase.a * _opacity)
         : inactiveBase;
     final resolvedActiveColor = highlightActiveLine
-        ? highlightColor
+        ? Colors.white
         : activeColor ?? Theme.of(context).colorScheme.primary;
     final browseHighlightColor = highlightActiveLine
-        ? highlightColor
+        ? Colors.white
         : resolvedActiveColor;
     final lineColor = browseHighlighted
         ? browseHighlightColor.withValues(

@@ -3,6 +3,93 @@ import 'package:flutter/material.dart';
 
 enum LandscapeCoverMode { standard, centered, duet, info }
 
+/// Prepare under a transparent layer, then reveal after the cover starts moving.
+/// One bounded clock; cancellation and reduced motion cannot leave stale timers.
+class SideContentEntrance extends StatefulWidget {
+  const SideContentEntrance({
+    super.key,
+    required this.visible,
+    required this.delayed,
+    required this.child,
+  });
+  final bool visible, delayed;
+  final Widget child;
+  @override
+  State<SideContentEntrance> createState() => _SideContentEntranceState();
+}
+
+class _SideContentEntranceState extends State<SideContentEntrance>
+    with SingleTickerProviderStateMixin {
+  late final _clock = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+  );
+  late final _reveal = _clock.drive(
+    CurveTween(curve: const Interval(.38, 1, curve: Curves.easeOutCubic)),
+  );
+  bool _initialized = false;
+  void _sync() {
+    if (!widget.visible) {
+      _clock.value = 0;
+    } else if (!widget.delayed || MediaQuery.disableAnimationsOf(context)) {
+      _clock.value = 1;
+    } else {
+      _clock.forward(from: 0);
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized || MediaQuery.disableAnimationsOf(context)) {
+      _initialized = true;
+      _sync();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant SideContentEntrance oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.visible != widget.visible ||
+        oldWidget.delayed != widget.delayed) {
+      _sync();
+    }
+  }
+
+  @override
+  void dispose() {
+    _clock.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _reveal,
+    child: widget.child,
+    builder: (_, child) => IgnorePointer(
+      ignoring: !widget.visible || _reveal.value < 1,
+      child: ExcludeSemantics(
+        excluding: !widget.visible || _reveal.value == 0,
+        child: ExcludeFocus(
+          excluding: !widget.visible || _reveal.value < 1,
+          child: TickerMode(
+            enabled: widget.visible && _reveal.value > 0,
+            child: FadeTransition(
+              opacity: _reveal,
+              child: SlideTransition(
+                position: _reveal.drive(
+                  Tween(begin: const Offset(.035, 0), end: Offset.zero),
+                ),
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 /// Retains one cover and one lyric subtree across the three presentations.
 class LandscapePlaybackSurface extends StatefulWidget {
   const LandscapePlaybackSurface({
@@ -39,30 +126,25 @@ class _LandscapePlaybackSurfaceState extends State<LandscapePlaybackSurface> {
   double _drag = 0;
   final _coverKey = GlobalKey();
   final _lyricsKey = GlobalKey();
+  Size? _viewport;
+  bool? _landscape;
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      final cover = KeyedSubtree(key: _coverKey, child: widget.cover);
-      final lyrics = KeyedSubtree(key: _lyricsKey, child: widget.lyrics);
-      if (!widget.landscape) {
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            Offstage(
-              offstage:
-                  widget.mode != LandscapeCoverMode.standard &&
-                  widget.showLyrics,
-              child: cover,
-            ),
-            Offstage(
-              offstage:
-                  widget.mode != LandscapeCoverMode.standard &&
-                  !widget.showLyrics,
-              child: lyrics,
-            ),
-          ],
-        );
-      }
+      final resized =
+          _viewport != box.biggest || _landscape != widget.landscape;
+      _viewport = box.biggest;
+      _landscape = widget.landscape;
+      final stalePortrait =
+          !widget.landscape && widget.mode != LandscapeCoverMode.standard;
+      final cover = Offstage(
+        offstage: stalePortrait && widget.showLyrics,
+        child: KeyedSubtree(key: _coverKey, child: widget.cover),
+      );
+      final lyrics = Offstage(
+        offstage: stalePortrait && !widget.showLyrics,
+        child: KeyedSubtree(key: _lyricsKey, child: widget.lyrics),
+      );
       final focused =
           widget.landscape && widget.mode != LandscapeCoverMode.standard;
       final duet = focused && widget.mode == LandscapeCoverMode.duet;
@@ -108,12 +190,12 @@ class _LandscapePlaybackSurfaceState extends State<LandscapePlaybackSurface> {
           : full;
       Widget slot(String id, Rect target, Widget child) =>
           TweenAnimationBuilder<Rect?>(
-            key: ValueKey((id, box.biggest)),
+            key: ValueKey(id),
             tween: RectTween(end: target),
-            duration: MediaQuery.disableAnimationsOf(context)
+            duration: resized || MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
                 : const Duration(milliseconds: 280),
-            curve: Curves.easeOutCubic,
+            curve: Curves.easeInOutCubic,
             child: child,
             builder: (_, rect, child) => Positioned.fromRect(
               rect: rect!,
@@ -123,7 +205,14 @@ class _LandscapePlaybackSurfaceState extends State<LandscapePlaybackSurface> {
                   maxWidth: target.width,
                   minHeight: target.height,
                   maxHeight: target.height,
-                  child: child,
+                  child: id == 'landscape-cover-slot'
+                      ? Transform.scale(
+                          scale: target.shortestSide <= 0
+                              ? 1
+                              : rect.shortestSide / target.shortestSide,
+                          child: child,
+                        )
+                      : child,
                 ),
               ),
             ),
@@ -168,9 +257,6 @@ class _LandscapePlaybackSurfaceState extends State<LandscapePlaybackSurface> {
                             (widget.mode == LandscapeCoverMode.centered ||
                                 widget.mode == LandscapeCoverMode.info)) {
                           widget.onModeChanged(LandscapeCoverMode.duet);
-                        } else if (v < -180 &&
-                            widget.mode == LandscapeCoverMode.duet) {
-                          widget.onFullscreenLyrics?.call();
                         } else if (v > 180 &&
                             (widget.mode == LandscapeCoverMode.duet ||
                                 widget.mode == LandscapeCoverMode.info)) {
@@ -189,11 +275,15 @@ class _LandscapePlaybackSurfaceState extends State<LandscapePlaybackSurface> {
             lyricRect,
             IgnorePointer(
               ignoring: !widget.showLyrics && !duet,
-              child: Opacity(
-                opacity: widget.showLyrics || duet ? 1 : 0,
-                child: ExcludeSemantics(
-                  excluding: !widget.showLyrics && !duet,
-                  child: lyrics,
+              child: SideContentEntrance(
+                visible: widget.showLyrics || duet,
+                delayed: duet,
+                child: Opacity(
+                  opacity: widget.showLyrics || duet ? 1 : 0,
+                  child: ExcludeSemantics(
+                    excluding: !widget.showLyrics && !duet,
+                    child: lyrics,
+                  ),
                 ),
               ),
             ),
@@ -204,15 +294,22 @@ class _LandscapePlaybackSurfaceState extends State<LandscapePlaybackSurface> {
               top: 0,
               right: 0,
               bottom: 0,
-              child: widget.information,
+              child: SideContentEntrance(
+                visible: true,
+                delayed: true,
+                child: widget.information,
+              ),
             ),
-          if (focused)
-            Positioned(
-              left: captionLeft,
-              width: paintedCoverSize,
-              top:
-                  coverRect.top + (coverRect.height + paintedCoverSize) / 2 + 4,
-              height: 60,
+          slot(
+            'landscape-caption-slot',
+            Rect.fromLTWH(
+              captionLeft,
+              coverRect.top + (coverRect.height + paintedCoverSize) / 2 + 4,
+              paintedCoverSize,
+              60,
+            ),
+            Opacity(
+              opacity: focused ? 1 : 0,
               child: IgnorePointer(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
@@ -238,6 +335,7 @@ class _LandscapePlaybackSurfaceState extends State<LandscapePlaybackSurface> {
                 ),
               ),
             ),
+          ),
         ],
       );
     },

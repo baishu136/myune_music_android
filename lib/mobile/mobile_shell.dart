@@ -49,7 +49,6 @@ import '../widgets/home_header_page_transition.dart';
 import '../widgets/playback_control_sheet_surface.dart';
 import '../widgets/playback_bottom_sheet.dart';
 import '../widgets/mobile_lyrics_list.dart';
-import '../widgets/lyric_highlight_color_setting.dart';
 import '../widgets/now_playing_cover_hero.dart';
 import '../widgets/now_playing_route.dart';
 import '../widgets/now_playing_immersive_layout.dart';
@@ -120,7 +119,6 @@ Object _nowPlayingSettingsSignature(SettingsProvider s) => (
   s.karaokeLyricsMode,
   s.enableLyricBlur,
   s.highlightActiveLyric,
-  s.activeLyricHighlightColor,
   s.playbackLyricGlowEnabled,
   s.playbackLyricGlowRadius,
   s.showAudioAnalysis,
@@ -584,7 +582,7 @@ class _MobileShellState extends State<MobileShell>
     // Keep the shell styling stable while artwork resolves. Only the background
     // below listens for cover changes, so song grids are not rebuilt into
     // temporary placeholders when the current thumbnail becomes available.
-    final useHomeTheme = homeBackground.hasBackground;
+    const useHomeTheme = true;
     final page = Listener(
       onPointerDown: selecting
           ? null
@@ -617,10 +615,9 @@ class _MobileShellState extends State<MobileShell>
         ? 'selection-actions'
         : 'default-actions-$_tab';
     final scaffold = Scaffold(
-      backgroundColor: useHomeTheme ? Colors.transparent : null,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: useHomeTheme ? Colors.transparent : null,
-        surfaceTintColor: Colors.transparent,
+        backgroundColor: Colors.transparent,
         scrolledUnderElevation: 0,
         title: ClipRect(
           child: AnimatedSwitcher(
@@ -918,7 +915,10 @@ class _MobileShellState extends State<MobileShell>
         onPopInvokedWithResult: (didPop, result) {
           if (!didPop) unawaited(_exitAndroidApp());
         },
-        child: RepaintBoundary(child: background),
+        child: ColoredBox(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          child: RepaintBoundary(child: background),
+        ),
       ),
     );
   }
@@ -3385,8 +3385,15 @@ class _SongList extends StatelessWidget {
           // their state through the row action. Start the content immediately
           // so a redundant marker does not leave a large empty header above it.
           buildItems(pinnedIndices, startOrder: 0),
-          if (regularIndices.isNotEmpty)
+          if (regularIndices.isNotEmpty) ...[
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Divider(height: 1),
+              ),
+            ),
             buildItems(regularIndices, startOrder: pinnedIndices.length),
+          ],
           const SliverToBoxAdapter(child: SizedBox(height: 18)),
         ],
       );
@@ -5750,7 +5757,6 @@ class _NowPlayingPageState extends State<_NowPlayingPage>
       karaokeLyricsMode: settings.karaokeLyricsMode,
       lineBlurEnabled: settings.enableLyricBlur,
       highlightActiveLine: settings.highlightActiveLyric,
-      highlightColor: Color(settings.activeLyricHighlightColor),
       isPlaying:
           (_lyricsRealtimeVisualsEnabled ||
               _landscapeCoverMode == LandscapeCoverMode.duet) &&
@@ -5930,9 +5936,7 @@ class _NowPlayingPageState extends State<_NowPlayingPage>
                                             math.min(available, maxCoverSize) *
                                                 settings.playbackCoverScale,
                                           )
-                                        : available
-                                                  .clamp(180.0, maxCoverSize)
-                                                  .toDouble() *
+                                        : math.min(available, maxCoverSize) *
                                               settings.playbackCoverScale;
                                     return Center(
                                       child: GestureDetector(
@@ -6424,6 +6428,8 @@ class _NowPlayingPageState extends State<_NowPlayingPage>
                 ),
               ),
               PlaybackActionsMenu(
+                onOpen: () =>
+                    _showLandscapeTools(context, PlaybackMenuAction.queue),
                 showPlugins: true,
                 showQueue: false,
                 compact: true,
@@ -7005,6 +7011,7 @@ class _NowPlayingPageState extends State<_NowPlayingPage>
         height: MediaQuery.sizeOf(sheetContext).height,
         child: LandscapeToolsPanel(
           initial: initial,
+          showAnalysis: context.read<SettingsProvider>().showAudioAnalysis,
           builder: (context, selected) => switch (selected) {
             PlaybackMenuAction.queue => const PlayingQueueDrawer(
               transparentBackground: true,
@@ -7017,6 +7024,10 @@ class _NowPlayingPageState extends State<_NowPlayingPage>
             PlaybackMenuAction.lyrics => _LyricSettingsSheet(
               transparentBackground: themed,
             ),
+            PlaybackMenuAction.plugins => const PluginManagerPage(
+              embedded: true,
+            ),
+            PlaybackMenuAction.analysis => const AudioAnalysisPage(),
             _ => SingleChildScrollView(
               child: _presetPanel(sheetContext, notifier, themed),
             ),
@@ -8219,8 +8230,6 @@ class _LyricSettingsSheetState extends State<_LyricSettingsSheet> {
           value: settings.highlightActiveLyric,
           onChanged: settings.setHighlightActiveLyric,
         ),
-        if (settings.highlightActiveLyric)
-          LyricHighlightColorSetting(settings: settings),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Row(

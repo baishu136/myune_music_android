@@ -7,25 +7,35 @@ class LandscapeToolsPanel extends StatefulWidget {
     super.key,
     required this.initial,
     required this.builder,
+    this.showAnalysis = false,
   });
   final PlaybackMenuAction initial;
+  final bool showAnalysis;
   final Widget Function(BuildContext, PlaybackMenuAction) builder;
   @override
   State<LandscapeToolsPanel> createState() => _LandscapeToolsPanelState();
 }
 
 class _LandscapeToolsPanelState extends State<LandscapeToolsPanel> {
-  static const entries = [
+  static const _entries = [
     (PlaybackMenuAction.queue, Icons.queue_music, '歌曲'),
     (PlaybackMenuAction.effects, Icons.tune, '音效'),
     (PlaybackMenuAction.lyrics, Icons.lyrics_outlined, '歌词'),
     (PlaybackMenuAction.preset, Icons.equalizer, '预设'),
+    (PlaybackMenuAction.plugins, Icons.extension_outlined, '插件'),
+    (PlaybackMenuAction.analysis, Icons.graphic_eq, '分析'),
   ];
+  Iterable<(PlaybackMenuAction, IconData, String)> get entries =>
+      _entries.where(
+        (entry) =>
+            entry.$1 != PlaybackMenuAction.analysis || widget.showAnalysis,
+      );
   late var selected = widget.initial;
   late final visited = <PlaybackMenuAction>{selected};
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final wide = MediaQuery.sizeOf(context).width >= 900;
     return MediaQuery.removePadding(
       context: context,
       removeLeft: true,
@@ -34,9 +44,9 @@ class _LandscapeToolsPanelState extends State<LandscapeToolsPanel> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
-              width: 64,
+              width: wide ? 104 : 76,
               child: ColoredBox(
-                color: scheme.onSurface.withValues(alpha: .035),
+                color: scheme.surfaceContainerLow.withValues(alpha: .86),
                 child: ListView(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   children: [
@@ -46,30 +56,50 @@ class _LandscapeToolsPanelState extends State<LandscapeToolsPanel> {
                           horizontal: 8,
                           vertical: 4,
                         ),
-                        child: IconButton(
-                          key: ValueKey('landscape-category-${entry.$1.name}'),
-                          tooltip: entry.$3,
-                          isSelected: selected == entry.$1,
-                          style: IconButton.styleFrom(
-                            backgroundColor: selected == entry.$1
-                                ? scheme.primary.withValues(alpha: .18)
-                                : Colors.transparent,
-                            foregroundColor: selected == entry.$1
-                                ? scheme.primary
-                                : scheme.onSurfaceVariant,
-                            minimumSize: const Size(48, 48),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              key: ValueKey(
+                                'landscape-category-${entry.$1.name}',
+                              ),
+                              tooltip: entry.$3,
+                              isSelected: selected == entry.$1,
+                              style: IconButton.styleFrom(
+                                backgroundColor: selected == entry.$1
+                                    ? scheme.secondaryContainer
+                                    : Colors.transparent,
+                                foregroundColor: selected == entry.$1
+                                    ? scheme.onSecondaryContainer
+                                    : scheme.onSurfaceVariant,
+                                minimumSize: const Size(48, 48),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              icon: Icon(entry.$2, size: 23),
+                              onPressed: () {
+                                FocusScope.of(context).unfocus();
+                                setState(() {
+                                  selected = entry.$1;
+                                  visited.add(selected);
+                                });
+                              },
                             ),
-                          ),
-                          icon: Icon(entry.$2, size: 23),
-                          onPressed: () {
-                            FocusScope.of(context).unfocus();
-                            setState(() {
-                              selected = entry.$1;
-                              visited.add(selected);
-                            });
-                          },
+                            const SizedBox(height: 2),
+                            Text(
+                              entry.$3,
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    color: selected == entry.$1
+                                        ? scheme.onSurface
+                                        : scheme.onSurfaceVariant,
+                                    fontWeight: selected == entry.$1
+                                        ? FontWeight.w600
+                                        : FontWeight.normal,
+                                  ),
+                            ),
+                          ],
                         ),
                       ),
                   ],

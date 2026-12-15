@@ -54,7 +54,11 @@ class _ImmersiveLayoutState extends State<NowPlayingImmersiveLayout>
   @override
   void didUpdateWidget(covariant NowPlayingImmersiveLayout oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.immersive != widget.immersive) {
+    if (oldWidget.split != widget.split) {
+      // Rotation changes the coordinate system, not the presentation mode.
+      // Commit chrome geometry before the first frame in the new viewport.
+      _controller.value = widget.immersive ? 0 : 1;
+    } else if (oldWidget.immersive != widget.immersive) {
       if (MediaQuery.disableAnimationsOf(context)) {
         _controller.value = widget.immersive ? 0 : 1;
       } else {
@@ -211,12 +215,33 @@ class NowPlayingChromeFade extends StatelessWidget {
         ?.visibility;
     if (animation == null) return child;
     final delay = (order * .025).clamp(0.0, .2);
+    final route = ModalRoute.of(context)?.animation;
+    final entry = route?.drive(
+      CurveTween(
+        curve: Interval(
+          .32 + delay,
+          .90 + delay * .3,
+          curve: Curves.easeOutCubic,
+        ),
+      ),
+    );
+    final content = entry == null || MediaQuery.disableAnimationsOf(context)
+        ? child
+        : FadeTransition(
+            opacity: entry,
+            child: SlideTransition(
+              position: entry.drive(
+                Tween(begin: const Offset(0, .045), end: Offset.zero),
+              ),
+              child: child,
+            ),
+          );
     return FadeTransition(
       key: ValueKey('immersive-control-fade-$order'),
       opacity: animation.drive(
         CurveTween(curve: Interval(delay, .8 + delay, curve: Curves.easeInOut)),
       ),
-      child: child,
+      child: content,
     );
   }
 }

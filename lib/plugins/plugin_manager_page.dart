@@ -21,7 +21,8 @@ const pluginPermissionLabels = {
 };
 
 class PluginManagerPage extends StatefulWidget {
-  const PluginManagerPage({super.key});
+  const PluginManagerPage({super.key, this.embedded = false});
+  final bool embedded;
   @override
   State<PluginManagerPage> createState() => _PluginManagerPageState();
 }
@@ -140,8 +141,12 @@ class _PluginManagerPageState extends State<PluginManagerPage> {
   Widget build(BuildContext context) {
     final controller = context.watch<PluginController>();
     return Scaffold(
+      backgroundColor: widget.embedded ? Colors.transparent : null,
       appBar: AppBar(
-        title: const Text('插件'),
+        backgroundColor: widget.embedded ? Colors.transparent : null,
+        scrolledUnderElevation: widget.embedded ? 0 : null,
+        automaticallyImplyLeading: !widget.embedded,
+        title: widget.embedded ? null : const Text('插件'),
         actions: [
           IconButton(
             tooltip: '导入插件',

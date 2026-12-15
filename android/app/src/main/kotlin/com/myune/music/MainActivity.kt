@@ -27,13 +27,14 @@ import java.util.concurrent.Executors
 class MainActivity : FlutterActivity() {
     private var playbackActive = false
 
-    private fun applyPlaybackSystemBars() {
+    private fun applyPlaybackSystemBars(orientation: Int = resources.configuration.orientation) {
         if (!destroyed) {
                 val controller = WindowCompat.getInsetsController(window, window.decorView)
-                if (playbackActive && resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                if (playbackActive && orientation == Configuration.ORIENTATION_LANDSCAPE) {
                     controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                     controller.hide(WindowInsetsCompat.Type.systemBars())
                 } else {
+                    controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
                     controller.show(WindowInsetsCompat.Type.systemBars())
                 }
         }
@@ -45,8 +46,9 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
+        // Apply bar policy before Flutter receives the changed configuration.
+        applyPlaybackSystemBars(newConfig.orientation)
         super.onConfigurationChanged(newConfig)
-        applyPlaybackSystemBars()
     }
 
     private var audioOutputManager: AudioOutputManager? = null

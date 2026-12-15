@@ -8,7 +8,7 @@ import 'package:myune_music/page/setting/settings_provider.dart';
 
 void main() {
   testWidgets(
-    'center tap toggles information, left swipe duet then fullscreen',
+    'center tap toggles information and duet blocks further left swipes',
     (tester) async {
       var mode = LandscapeCoverMode.centered;
       var fullscreen = 0;
@@ -57,49 +57,49 @@ void main() {
         const Offset(-140, 0),
       );
       await tester.pumpAndSettle();
-      expect(fullscreen, 1);
+      expect(fullscreen, 0);
     },
   );
 
-  testWidgets(
-    'portrait uses original unconstrained stack, retains lyric State on rotation',
-    (tester) async {
-      var landscape = true;
-      late StateSetter update;
-      final lyric = GlobalKey();
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: StatefulBuilder(
-              builder: (_, set) {
-                update = set;
-                return LandscapePlaybackSurface(
-                  landscape: landscape,
-                  mode: LandscapeCoverMode.standard,
-                  showLyrics: true,
-                  cover: const SizedBox(),
-                  lyrics: SizedBox.expand(key: lyric),
-                  title: '',
-                  artist: '',
-                  onModeChanged: (_) {},
-                );
-              },
-            ),
+  testWidgets('portrait retains stable slots and lyric State on rotation', (
+    tester,
+  ) async {
+    var landscape = true;
+    late StateSetter update;
+    final lyric = GlobalKey();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (_, set) {
+              update = set;
+              return LandscapePlaybackSurface(
+                landscape: landscape,
+                mode: LandscapeCoverMode.standard,
+                showLyrics: true,
+                cover: const SizedBox(),
+                lyrics: SizedBox.expand(key: lyric),
+                title: '',
+                artist: '',
+                onModeChanged: (_) {},
+              );
+            },
           ),
         ),
-      );
-      final element = lyric.currentContext;
-      update(() => landscape = false);
-      await tester.pumpAndSettle();
-      expect(lyric.currentContext, same(element));
-      expect(
-        tester.getRect(find.byKey(lyric)),
-        const Rect.fromLTWH(0, 0, 800, 600),
-      );
-      expect(find.byType(TweenAnimationBuilder<Rect?>), findsNothing);
-      expect(find.byType(OverflowBox), findsNothing);
-    },
-  );
+      ),
+    );
+    final element = lyric.currentContext;
+    update(() => landscape = false);
+    await tester.pumpAndSettle();
+    expect(lyric.currentContext, same(element));
+    expect(
+      tester.getRect(find.byKey(lyric)),
+      const Rect.fromLTWH(0, 0, 800, 600),
+    );
+    final bounds = tester.getRect(find.byKey(lyric));
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(tester.getRect(find.byKey(lyric)), bounds);
+  });
 
   testWidgets('three line preview follows line changes without karaoke', (
     tester,

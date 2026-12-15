@@ -102,22 +102,40 @@ class RenderPageEdgeDissolve extends RenderOptionalShaderMask {
     _cachedProgress = p;
     _cachedRight = right;
     final width =
-        (bounds.width * .18).clamp(32.0, 88.0) *
-        (1 - .35 * pageMotionSmooth(p));
+        (bounds.width * .28).clamp(48.0, 144.0) *
+        (1 - .20 * pageMotionSmooth(p));
     final near = right ? bounds.topRight : bounds.topLeft;
     return _cachedShader = ui.Gradient.linear(
       near,
       near + Offset(right ? -width : width, 0),
       [
-        for (var i = 0; i <= 8; i++)
+        for (var i = 0; i <= 16; i++)
           Color.from(
-            alpha: pageEdgeOpacity(p, i / 8),
+            alpha: pageEdgeOpacity(p, i / 16),
             red: 1,
             green: 1,
             blue: 1,
           ),
       ],
-      const [0, .125, .25, .375, .5, .625, .75, .875, 1],
+      const [
+        0,
+        .0625,
+        .125,
+        .1875,
+        .25,
+        .3125,
+        .375,
+        .4375,
+        .5,
+        .5625,
+        .625,
+        .6875,
+        .75,
+        .8125,
+        .875,
+        .9375,
+        1,
+      ],
     );
   }
 }

@@ -50,10 +50,10 @@ class ProjectChangelogPage extends StatelessWidget {
                   const SizedBox(height: 10),
                   if (entry.features.isNotEmpty)
                     _ChangeCategory(title: '新功能', items: entry.features),
-                  if (entry.fixes.isNotEmpty)
-                    _ChangeCategory(title: '修复', items: entry.fixes),
                   if (entry.optimizations.isNotEmpty)
                     _ChangeCategory(title: '优化', items: entry.optimizations),
+                  if (entry.fixes.isNotEmpty)
+                    _ChangeCategory(title: '修复', items: entry.fixes),
                 ],
               ),
             ),

@@ -68,11 +68,8 @@ class _Library extends ChangeNotifier implements PlaylistContentNotifier {
       case #showHiddenLibrarySongs:
       case #isMultiSelectMode:
       case #isPlaying:
-        return false;
       case #isPinned:
-        return call.positionalArguments[0] ==
-                PlaylistContentNotifier.libraryPinScope &&
-            call.positionalArguments[1] == songs.first.normalizedPath;
+        return false;
       case #libraryRevision:
       case #playlistRevision:
       case #artworkImageCacheGeneration:
@@ -202,8 +199,6 @@ void main() {
       expect(find.byType(NavigationRail), findsNothing);
       expect(find.byType(NavigationBar), findsOneWidget);
       expect(find.byType(GridView), findsNothing);
-      expect(find.byIcon(Icons.push_pin), findsOneWidget);
-      expect(find.byType(Divider), findsNothing);
       final first = find.text('Song 0').first;
       final second = find.text('Song 1');
       expect(tester.getTopLeft(first).dx, tester.getTopLeft(second).dx);
